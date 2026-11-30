@@ -128,7 +128,7 @@ form{display:flex;flex-direction:column;gap:14px}
 
 <main class="wrap">
   <header>
-    <p class="eyebrow">Ruins Valley and the islands, version 44</p>
+    <p class="eyebrow">Ruins Valley and the islands, version 45</p>
     <h1>Constrict a Bow</h1>
     <p class="lede">A quiet valley of ancient ruins, stone medallions that sit still, swing, roll and sway, and one bow, seen through your own eyes. Everything here serves one thing: a draw and release that feels great in your hands.</p>
   </header>
@@ -261,7 +261,7 @@ form{display:flex;flex-direction:column;gap:14px}
         <li>B lowers the bow without firing. Y tells you where the nearest target is. A starts the range.</li>
       </ul>
       <h3>Arrows</h3>
-      <p>The arrow wheel: on foot, hold the right bumper and all 16 arrows spread round a wheel. Push the right stick toward one: Steel is straight up, the eight element arrows run clockwise down the right side, Blast is straight down, and the metal arrows run on up the left side. Your screen reader names each arrow and what it does as you pass it, and letting go of the bumper takes it. This works with the purple menu on, so you can pair any arrow with any super shot, like Blast with Fan. A quick tap of the right bumper still switches quivers.</p>
+      <p>The arrow wheel: on foot, hold the right bumper and all 16 arrows spread round a wheel. Push the right stick toward one: Steel is straight up, the eight element arrows run clockwise down the right side, Blast is straight down, and the metal arrows run on up the left side. Your screen reader names each arrow and what it does as you pass it, and letting go of the bumper takes it. This works with the purple menu on, so you can pair any arrow with any super shot, like Blast with Fan. The arrow you pick stays yours until you pick another on the wheel: the direction you pull to draw no longer changes it, and a quick tap of the right bumper just tells you which arrow you have.</p>
       <p>You carry two quivers of eight arrows. Each direction you pull the left stick draws a different arrow from the quiver you have out. You hear a short tone and the arrow's name the first time you pull a new direction. Press the right bumper to switch quivers. On a keyboard, press 1 to 8 to pick an arrow and E to switch quivers.</p>
       <h4>The element quiver</h4>
       <ol>
@@ -3369,7 +3369,7 @@ function arrowWheel(pad){
   if (want && !A.open && !A.pending){ A.pending = true; A.t0 = now; }
   if (want && A.pending && !A.open && (now - A.t0 > 220 || m > 0.6)){
     A.open = true; A.sel = -1; awEl.style.display = 'block'; markArrowWheel(); sfx.zoom(1);
-    announce('Arrow wheel. Steel is straight up, the element arrows run down the right side, Blast is straight down, and the metal arrows come back up the left. Let go of the right bumper to take one. You have ' + ARROWS[S.arrowType].name + '.');
+    announce('Arrow wheel. Steel is straight up, the element arrows run down the right side, Blast is straight down, and the metal arrows come back up the left. Let go of the right bumper to take one. It stays your arrow until you pick another. You have ' + ARROWS[S.arrowType].name + '.');
   }
   if (A.open && want && m > 0.6){
     const ang = Math.atan2(pad.rx, -pad.ry);
@@ -3380,7 +3380,7 @@ function arrowWheel(pad){
     if (A.open){
       awEl.style.display = 'none';
       if (A.sel >= 0){ S.quiver = A.sel >= 8 ? 1 : 0; pickArrow(A.sel, true); announce(ARROWS[A.sel].name + ' arrow ready.'); }
-    } else if (!pad.lbHeld && !S.ride.on && !S.box.on && !S.drawing) switchQuiver();
+    } else if (!pad.lbHeld && !S.ride.on && !S.box.on && !S.drawing) announce(ARROWS[S.arrowType].name + ' arrow ready. Hold the right bumper for the arrow wheel.');
     A.open = false; A.pending = false;
   }
   return A.open;
@@ -3618,8 +3618,8 @@ function frame(dt, time){
       if (aimingPad && cfg.planted && lmag > 0.55 && !S.typeLocked){
         const sector = ((Math.round(Math.atan2(pad.lx, pad.ly) / (Math.PI / 4)) % 8) + 8) % 8;
         S.typeLocked = true;
-        const idx = S.quiver * 8 + sector;
-        if (idx !== S.arrowType){ pickArrow(idx); }
+        // the arrow you chose on the wheel stays chosen: which way you pull no longer swaps it
+        void sector;
       }
       if (lmag < 0.2) S.typeLocked = false;
       const trig = clamp((pad.rt - 0.05) / 0.9, 0, 1);
@@ -3995,11 +3995,11 @@ function frame(dt, time){
   }
   if (a > 0.5 && !S.box.on && !S.ride.on && !S.toldArrows && S.started){
     S.toldArrows = true;
-    announce('Aiming with the ' + ARROWS[S.arrowType].name + ' arrow. To change arrows, pull the left stick in a different direction: each direction is a different arrow. The right bumper switches quivers. Y names the nearest target.');
+    announce('Aiming with the ' + ARROWS[S.arrowType].name + ' arrow. To change arrows, hold the right bumper for the arrow wheel. Y names the nearest target.');
   }
   const mode = S.superOpen ? 'Super menu: ' + (S.comboSel !== null && S.comboSel !== S.superSel ? SUPERS[S.comboSel].name + ' + ' : '') + SUPERS[S.superSel].name + (S.combo ? ', combo charges ' + S.combo : '')
     : R.on ? (R.kind === 'comet' ? (R.fly ? 'Red Comet, flying, ' : 'Red Comet, ') : 'Speeder, ') + Math.round(R.speed * 3.6) + ' kilometres an hour' + (R.lockPoint ? ', locked' : aiming ? ', aiming' : '')
-    : S.box.on ? 'Boxing' + (S.box.slow ? ', slow time' : '') : a > 0.5 ? 'Aiming, ' + ARROWS[S.arrowType].name + ' arrow. Left stick direction picks the arrow, right bumper switches quiver' : sprint ? 'Sprint' : 'Explore';
+    : S.box.on ? 'Boxing' + (S.box.slow ? ', slow time' : '') : a > 0.5 ? 'Aiming, ' + ARROWS[S.arrowType].name + ' arrow. Hold the right bumper for the arrow wheel' : sprint ? 'Sprint' : 'Explore';
   if (mode !== lastMode){ modeEl.textContent = mode; lastMode = mode; }
 }
 
