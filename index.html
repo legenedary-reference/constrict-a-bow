@@ -128,7 +128,7 @@ form{display:flex;flex-direction:column;gap:14px}
 
 <main class="wrap">
   <header>
-    <p class="eyebrow">Ruins Valley and the islands, version 46</p>
+    <p class="eyebrow">Ruins Valley and the islands, version 47</p>
     <h1>Constrict a Bow</h1>
     <p class="lede">A quiet valley of ancient ruins, stone medallions that sit still, swing, roll and sway, and one bow, seen through your own eyes. Everything here serves one thing: a draw and release that feels great in your hands.</p>
   </header>
@@ -238,7 +238,7 @@ form{display:flex;flex-direction:column;gap:14px}
       <h3>Vehicles: the wheel and the Red Comet</h3>
       <p>Whenever you are not in a vehicle, hold the left bumper and a vehicle wheel opens, like a 2K wheel. Push the right stick up for the speeder, right for the Red Comet, or down to stay on foot; your screen reader names each one. Let go of the left bumper to climb in. X still hops on and off. Sprint has moved to clicking the left stick.</p>
       <ul>
-        <li>The Red Comet, 250,000 gold in the store: a glossy red sports car with a white stripe. The right trigger is the gas, the left trigger brakes, and you steer by looking with the right stick. It is faster than the speeder.</li>
+        <li>The Red Comet, 250,000 gold in the store: a big, glossy red sports car with a white stripe, chrome trim, a gold badge, glowing headlights and tail lights, a rear wing, cream leather seats and a lit dashboard, and a deep, smooth engine of its own. The right trigger is the gas, the left trigger brakes, and you steer by looking with the right stick. It is faster than the speeder.</li>
         <li>Press A and it turns into a spaceship: the wheels fold away, two short wings spread and the rear jets flare as it lifts off. Look up to climb and down to dive, and the throttle takes it to about 340 kilometres an hour. Press A again to glide down and drive.</li>
         <li>Shooting from the Comet works like the speeder: hold the left bumper to aim, the right bumper to draw.</li>
       </ul>
@@ -1333,7 +1333,16 @@ const towerMark = {solids: solids.length, cyls: cyls.length, obs: obstacles.leng
   // the eight faces: four rising triangles on the base edges, four falling ones from the top corners
   const B = [[-a, -a], [a, -a], [a, a], [-a, a]], Tc = [[0, -a], [a, 0], [0, a], [-a, 0]];
   const pos = [], uv = [];
-  const tri = (p1, p2, p3) => { for (const q of [p1, p2, p3]){ pos.push(T.x + q[0], q[1], T.z + q[2]); uv.push((q[0] + q[2]) / 3, q[1] / 3); } };
+  // each big face is cut into many small glass panels, so a blast can shatter just the ones near it
+  const NS = 14, centers = [];
+  const emit = (a1, a2, a3) => { for (const q of [a1, a2, a3]){ pos.push(T.x + q[0], q[1], T.z + q[2]); uv.push((q[0] + q[2]) / 3, q[1] / 3); } centers.push([T.x + (a1[0] + a2[0] + a3[0]) / 3, (a1[1] + a2[1] + a3[1]) / 3, T.z + (a1[2] + a2[2] + a3[2]) / 3]); };
+  const tri = (p1, p2, p3) => {
+    const P = (i, j) => [0, 1, 2].map(k => p1[k] + (p2[k] - p1[k]) * i / NS + (p3[k] - p1[k]) * j / NS);
+    for (let i = 0; i < NS; i++) for (let j = 0; j < NS - i; j++){
+      emit(P(i, j), P(i + 1, j), P(i, j + 1));
+      if (i + j < NS - 1) emit(P(i + 1, j), P(i + 1, j + 1), P(i, j + 1));
+    }
+  };
   for (let i = 0; i < 4; i++){
     const b1 = B[i], b2 = B[(i + 1) % 4], t1 = Tc[i], t2 = Tc[(i + 1) % 4];
     tri([b1[0], yP, b1[1]], [t1[0], yR, t1[1]], [b2[0], yP, b2[1]]);
@@ -1341,7 +1350,8 @@ const towerMark = {solids: solids.length, cyls: cyls.length, obs: obstacles.leng
   }
   const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); tg.computeVertexNormals();
   const tower = new THREE.Mesh(tg, glass); tower.castShadow = true; scene.add(tower);
-  cyls.push({x: T.x, z: T.z, r: a * 0.85, y0: yP, y1: yR - 0.5});
+  window.__glass = {mesh: tower, orig: Float32Array.from(pos), n: centers.length, centers, broken: new Uint8Array(centers.length), gone: new Uint8Array(centers.length), regrowAt: 0, mainCyl: null};
+  cyls.push({x: T.x, z: T.z, r: a * 0.85, y0: yP, y1: yR - 0.5}); window.__glass.mainCyl = cyls[cyls.length - 1];
   // the base: glass and steel walls around a lobby, with a wide doorway facing the beach where you land
   const podMat = new THREE.MeshStandardMaterial({color: 0xb7c3cc, metalness: 0.5, roughness: 0.22});
   addSolid(T.x - a, T.x + a, y0 - 0.6, y0 + 0.2, T.z - a, T.z + a, podMat);
@@ -1394,7 +1404,7 @@ let towerMedal = false;
 function towerBuilt(){
   towerColliders(true); TOWERPARTS.group.visible = true; TOWERPARTS.group.position.y = 0; TOWERPARTS.plot.visible = false; TOWERPARTS.rising = -1; TOWER.built = true;
   ELEV.y = ELEV.bottom; ELEV.pad.y1 = ELEV.y; ELEV.pad.y0 = ELEV.y - 0.2; ELEV.pad.mesh.position.y = ELEV.y - 0.1; ELEV.target = null;
-  if (!towerMedal){ towerMedal = true; standFace = ISPAWN; standIsle = 'island'; islandStand('the medallion on the tower roof', TOWER.x - 3, TOWER.z - 3, TOWER.base + TOWER.height, 1.2, 10, 'It stands on the rooftop deck of the glass tower, 90 meters up. Take the glass elevator in the lobby. A hit pays 10 gold coins.'); }
+  if (!towerMedal){ towerMedal = true; standFace = ISPAWN; standIsle = 'island'; const k0 = scene.children.length; TOWER.roofKidsAt = k0; islandStand('the medallion on the tower roof', TOWER.x - 3, TOWER.z - 3, TOWER.base + TOWER.height, 1.2, 10, 'It stands on the rooftop deck of the glass tower, 90 meters up. Take the glass elevator in the lobby. A hit pays 10 gold coins.'); TOWER.roofKids = scene.children.slice(k0); }
 }
 function towerUnbuilt(){ towerColliders(false); TOWERPARTS.group.visible = false; TOWERPARTS.plot.visible = true; TOWER.built = false; }
 function raiseTower(){
@@ -1410,7 +1420,7 @@ function updateTowerRise(dt){
   if (u >= 1){ towerBuilt(); [523, 659, 784, 1047].forEach((f, i) => blip({freq: f, dur: 0.6, gain: 0.07, when: i * 0.12})); announce('The glass tower is complete! It stands 90 meters tall on the tropical island. Walk into the lobby and take the glass elevator to the roof, where a medallion worth 10 gold waits.'); }
 }
 function updateElevator(dt){
-  const E = ELEV; if (!E.pad || S.world !== 'island' || !TOWER.built) return;
+  const E = ELEV; if (!E.pad || S.world !== 'island' || !TOWER.built || TOWER.tip) return;
   const P = player.position;
   const over = Math.abs(P.x - E.x) < E.half && Math.abs(P.z - E.z) < E.half;
   const on = over && Math.abs(P.y - E.y) < 0.7;
@@ -2817,6 +2827,7 @@ function explode(at, hitT){
   }
   if (n){ S.coins += coins; sfx.coin(panFor(at), Math.min(6, n)); }
   let msg = ' Boom!' + (n ? ' The blast caught ' + n + ' more medallion' + (n > 1 ? 's' : '') + ' for ' + coins + ' gold.' : '');
+  if (TOWER.built && !TOWER.tip && Math.hypot(at.x - TOWER.x, at.z - TOWER.z) < TOWER.half + 8 && at.y > TOWER.base + TOWER.podium - 4 && at.y < TOWER.base + TOWER.height + 4) msg += towerShatter(at);
   // blasts tear real pieces out of the pavilion: whatever is close to the explosion breaks off and falls
   if ((PAVX.state === 'up' || PAVX.state === 'damaged') && at.x > PAV.x0 - 6 && at.x < PAV.x1 + 6 && at.z > PAV.z0 - 6 && at.z < PAV.z1 + 6 && at.y < PAV.roof + 26) msg += pavDamage(at);
   return msg;
@@ -2874,7 +2885,127 @@ function pavCollapse(){
   }
   setTimeout(() => announce('The pavilion collapses! The last columns buckle, and the roof and every story above it come crashing down in a roar of stone and a huge cloud of dust. 200 gold for the demolition. It rebuilds itself about 45 seconds after the last blast.'), 900);
 }
+/* ---------- The glass tower: shatter the glass, and tip it over ---------- */
+// A Blast arrow that hits the tower shatters every glass panel within about 7 meters in a shower of shards.
+// Clear 40 percent of the glass round any one level and the whole tower above it tips over and crashes down.
+// The glass grows back 45 seconds after your last blast; a toppled tower stands back up after a minute.
+const GL = window.__glass;
+const shardGeo = new THREE.BufferGeometry(); shardGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.25, 0, -0.18, -0.15, 0, 0.2, -0.12, 0], 3)); shardGeo.computeVertexNormals();
+const shardMat = new THREE.MeshStandardMaterial({color: 0xd6f2ff, metalness: 0.6, roughness: 0.05, emissive: 0x3a6a88, emissiveIntensity: 0.5, side: THREE.DoubleSide, transparent: true, opacity: 0.9});
+const shards = [];
+const GLY0 = TOWER.base + TOWER.podium, GLY1 = TOWER.base + TOWER.height, BANDS = 8, BANDH = (GLY1 - GLY0) / BANDS;
+const glassBand = GL.centers.map(c => Math.min(BANDS - 1, Math.max(0, Math.floor((c[1] - GLY0) / BANDH))));
+const bandTotal = new Array(BANDS).fill(0); glassBand.forEach(b => bandTotal[b]++);
+function spawnShard(c, at){
+  if (shards.length > 220) return;
+  const m = new THREE.Mesh(shardGeo, shardMat); m.position.set(c[0], c[1], c[2]); m.rotation.set(Math.random() * 6, Math.random() * 6, 0); scene.add(m);
+  const out = V(c[0] - TOWER.x, 0, c[2] - TOWER.z).normalize().multiplyScalar(3 + Math.random() * 5).add(V(c[0] - at.x, 0, c[2] - at.z).normalize().multiplyScalar(2));
+  shards.push({m, v: V(out.x, 1 + Math.random() * 4, out.z), spin: V(Math.random() * 8, Math.random() * 8, Math.random() * 8), life: 0});
+}
+function towerShatter(at){
+  const pa = GL.mesh.geometry.attributes.position; let n = 0;
+  for (let k = 0; k < GL.n; k++){
+    if (GL.broken[k] || GL.gone[k]) continue;
+    const c = GL.centers[k]; if (Math.hypot(c[0] - at.x, c[1] - at.y, c[2] - at.z) > 7.5) continue;
+    GL.broken[k] = 1; n++;
+    for (let v = 0; v < 3; v++) pa.setXYZ(k * 3 + v, c[0], c[1], c[2]);
+    if (n <= 60 || Math.random() < 0.15) spawnShard(c, at);
+  }
+  if (!n) return '';
+  pa.needsUpdate = true;
+  sfx.glass(panFor(at)); setTimeout(() => sfx.glass(panFor(at)), 120); hiss({dur: 1.6, gain: 0.1, freq: 7000, q: 0.4, type: 'highpass', pan: panFor(at)});
+  GL.regrowAt = 45;
+  const broken = new Array(BANDS).fill(0); for (let k = 0; k < GL.n; k++) if (GL.broken[k]) broken[glassBand[k]]++;
+  for (let b = 0; b < BANDS - 1; b++){
+    if (broken[b] / bandTotal[b] >= 0.4){ towerTip(GLY0 + (b + 0.5) * BANDH, at); return ' The glass explodes: ' + n + ' panels shattered. With the glass gone all round that level, the tower groans and starts to tip over!'; }
+  }
+  let best = 0; for (let b = 0; b < BANDS - 1; b++) best = Math.max(best, broken[b] / bandTotal[b]);
+  return ' The glass explodes: ' + n + ' panels shattered in a shower of shards. The most cleared level is ' + Math.round(best * 100) + ' percent open; at 40 the tower tips.';
+}
+function towerTip(hb, at){
+  const T = TOWER;
+  const dir = V(T.x - at.x, 0, T.z - at.z); if (dir.lengthSq() < 0.01) dir.set(1, 0, 0); dir.normalize();
+  const pivot = new THREE.Group(); pivot.position.set(T.x + dir.x * T.half * 0.6, hb, T.z + dir.z * T.half * 0.6); scene.add(pivot);
+  const tp = T.tip = {hb, pivot, axis: V(dir.z, 0, -dir.x), ang: 0, vel: 0.03, vy: 0, free: false, landed: false, since: 0, parts: [], top: null};
+  // the glass above the break comes away as one piece
+  const pa = GL.mesh.geometry.attributes.position, tpos = [];
+  for (let k = 0; k < GL.n; k++){
+    const c = GL.centers[k]; if (c[1] <= hb) continue;
+    if (!GL.broken[k]) for (let v = 0; v < 3; v++){ const i = (k * 3 + v) * 3; tpos.push(GL.orig[i] - pivot.position.x, GL.orig[i + 1] - pivot.position.y, GL.orig[i + 2] - pivot.position.z); }
+    GL.gone[k] = 1; for (let v = 0; v < 3; v++) pa.setXYZ(k * 3 + v, c[0], c[1], c[2]);
+  }
+  pa.needsUpdate = true;
+  const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(tpos, 3)); tg.computeVertexNormals();
+  tp.top = new THREE.Mesh(tg, GL.mesh.material); tp.top.castShadow = true; pivot.add(tp.top);
+  // the roof deck, spire and anything else up there go with it
+  const bx = new THREE.Box3(), bc = V();
+  for (const ch of TOWERPARTS.group.children.slice()){
+    if (ch === GL.mesh) continue;
+    bx.setFromObject(ch); if (bx.isEmpty()) continue; bx.getCenter(bc);
+    if (bc.y > hb){ ch.userData.home = {parent: ch.parent, p: ch.position.clone(), q: ch.quaternion.clone(), s: ch.scale.clone()}; pivot.attach(ch); tp.parts.push(ch); }
+  }
+  (T.roofKids || []).filter(ch => ch.getWorldPosition(bc).y > hb).forEach(ch => { ch.userData.home = {parent: ch.parent, p: ch.position.clone(), q: ch.quaternion.clone(), s: ch.scale.clone()}; pivot.attach(ch); tp.parts.push(ch); });
+  TOWERPARTS.solids.forEach(b => { if (b.keep[0] > hb - 0.5){ b.y0 = -9999; b.y1 = -9998; } });
+  TOWERPARTS.cyls.forEach(c => { if (c === GL.mainCyl) c.y1 = hb; else if (c.keep[0] > hb - 0.5){ c.y0 = -9999; c.y1 = -9998; } });
+  TOWERPARTS.obs.forEach(o => { if (o.y0 !== undefined && o.y0 > hb - 1) o.off = true; });
+  blip({freq: 90, endFreq: 38, dur: 3.2, gain: 0.22, pan: panFor(V(T.x, hb, T.z))}); hiss({dur: 3, gain: 0.1, freq: 500, q: 0.4, pan: panFor(V(T.x, hb, T.z))});
+}
+function towerRestore(){
+  const T = TOWER, tp = T.tip;
+  tp.parts.forEach(ch => { const h = ch.userData.home; h.parent.add(ch); ch.position.copy(h.p); ch.quaternion.copy(h.q); ch.scale.copy(h.s); });
+  tp.top.geometry.dispose(); scene.remove(tp.pivot);
+  GL.mesh.geometry.attributes.position.array.set(GL.orig); GL.mesh.geometry.attributes.position.needsUpdate = true; GL.broken.fill(0); GL.gone.fill(0); GL.regrowAt = 0;
+  towerColliders(true); GL.mainCyl.y1 = GL.mainCyl.keep[1];
+  T.tip = null;
+  [523, 659, 784, 1047].forEach((f, i) => blip({freq: f, dur: 0.6, gain: 0.06, when: i * 0.12}));
+  if (S.world === 'island') announce('The glass tower pulls itself back up and the glass grows back. It stands good as new.');
+}
+function updateTowerGlass(dt){
+  for (let i = shards.length - 1; i >= 0; i--){
+    const sh = shards[i]; sh.life += dt; sh.v.y -= 12 * dt; sh.m.position.addScaledVector(sh.v, dt);
+    sh.m.rotation.x += sh.spin.x * dt; sh.m.rotation.y += sh.spin.y * dt;
+    const gy = Math.max(islandH(sh.m.position.x, sh.m.position.z), 0);
+    if (sh.m.position.y < gy + 0.05){ sh.m.position.y = gy + 0.05; sh.v.set(0, 0, 0); sh.spin.set(0, 0, 0); }
+    if (sh.life > 6){ scene.remove(sh.m); shards.splice(i, 1); }
+  }
+  const T = TOWER;
+  if (!T.tip && GL.regrowAt > 0){
+    GL.regrowAt -= dt;
+    if (GL.regrowAt <= 0){ GL.mesh.geometry.attributes.position.array.set(GL.orig); GL.mesh.geometry.attributes.position.needsUpdate = true; GL.broken.fill(0); blip({freq: 1568, dur: 0.6, gain: 0.05}); blip({freq: 2093, dur: 0.6, gain: 0.04, when: 0.1}); if (S.world === 'island') announce('The tower\'s glass grows back, panel by panel.'); }
+  }
+  if (T.tip){
+    const tp = T.tip;
+    if (!tp.landed){
+      if (!tp.free){
+        tp.vel += (0.25 + 1.3 * Math.sin(tp.ang)) * dt; tp.ang += tp.vel * dt;
+        if (tp.ang > 1.15) tp.free = true;    // the hinge snaps and the top drops
+      } else {
+        tp.ang = Math.min(Math.PI / 2, tp.ang + tp.vel * dt); tp.vy += 18 * dt; tp.pivot.position.y -= tp.vy * dt;
+        const floor = Math.max(islandH(tp.pivot.position.x, tp.pivot.position.z), 0) + TOWER.half * 0.5;
+        if (tp.pivot.position.y <= floor){
+          tp.pivot.position.y = floor; tp.landed = true;
+          const at = tp.pivot.position.clone();
+          boom(at, true); setTimeout(() => boom(at.clone().add(V(0, 0, 10)), true), 300);
+          S.shake = Math.max(S.shake, 3); S.coins += 300; saveGame(); renderStats();
+          for (let i = 0; i < 24; i++){
+            const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: smokeTex, color: 0xcfd6dc, transparent: true, opacity: 0, depthWrite: false}));
+            const along = V(Math.sin(0), 0, 0); void along;
+            sp.position.copy(at).add(V((Math.random() - 0.5) * 30, Math.random() * 6, (Math.random() - 0.5) * 30)); scene.add(sp);
+            PAVX.dust.push({sp, v: 1 + Math.random() * 3, s: 6 + Math.random() * 8});
+          }
+          announce('The glass tower topples! The whole top crashes down across the island in a storm of glass and dust. 300 gold for the demolition. It pulls itself back up in a minute.');
+        }
+      }
+      tp.pivot.quaternion.setFromAxisAngle(tp.axis, tp.ang);
+      S.shake = Math.max(S.shake, 0.4);
+    } else {
+      tp.since += dt;
+      if (tp.since > 60) towerRestore();
+    }
+  }
+}
 function updateBlasts(dt){
+  updateTowerGlass(dt);
   for (let i = blasts.length - 1; i >= 0; i--){
     const b = blasts[i]; b.life += dt; const k = b.life / 0.6;
     b.fire.scale.setScalar(0.4 + 3.6 * Math.min(1, k)); b.fire.material.opacity = Math.max(0, 1 - k);
@@ -3262,6 +3393,42 @@ const COMET = {};
   COMET.jets = [-0.45, 0.45].map(x => { const j = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.3, 24), glow); j.rotation.x = Math.PI / 2; j.position.set(x, 0.02, 2.3); comet.add(j); return j; });
   COMET.wings = [-1, 1].map(sd => { const wg = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, 0.9), red); wg.position.set(sd * 1.6, 0, 0.6); wg.rotation.z = -sd * 0.08; wg.scale.x = 0.01; comet.add(wg); return wg; });
   COMET.light = new THREE.PointLight(0xff8a3a, 0, 8, 2); COMET.light.position.set(0, 0, 2.8); comet.add(COMET.light);
+  // luxury: chrome trim, a gold badge, glowing headlights and tail lights, a rear wing, cream leather and a lit dashboard
+  const chrome = new THREE.MeshStandardMaterial({color: 0xf2f4f6, metalness: 1, roughness: 0.12});
+  const gold = new THREE.MeshStandardMaterial({color: 0xe8bd4f, metalness: 0.9, roughness: 0.2, emissive: 0x6a4a10, emissiveIntensity: 0.3});
+  const leather = new THREE.MeshStandardMaterial({color: 0xefe3c8, roughness: 0.55});
+  [-1, 1].forEach(sd => { const tr = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 3.9), chrome); tr.position.set(sd * 0.97, 0.02, 0); comet.add(tr); });
+  const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 32), gold); badge.position.set(0, 0.23, -1.95); comet.add(badge);
+  const hlMat = new THREE.MeshStandardMaterial({color: 0xffffff, emissive: 0xfff6dc, emissiveIntensity: 2.2});
+  [-0.55, 0.55].forEach(x => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 16), hlMat); h.scale.set(1.4, 0.6, 0.8); h.position.set(x, 0.03, -2.3); comet.add(h); });
+  const tlMat = new THREE.MeshStandardMaterial({color: 0xff2030, emissive: 0xff1020, emissiveIntensity: 2});
+  [-0.6, 0.6].forEach(x => { const t = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.07, 0.05), tlMat); t.position.set(x, 0.08, 2.32); comet.add(t); });
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.35), red); wing.position.set(0, 0.55, 2.05); comet.add(wing);
+  [-0.6, 0.6].forEach(x => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.12), chrome); post.position.set(x, 0.4, 2.05); comet.add(post); });
+  [-1, 1].forEach(sd => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.05), red); m.position.set(sd * 1.02, 0.32, -0.35); comet.add(m); const g = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.07), chrome); g.position.set(sd * 1.02, 0.32, -0.32); comet.add(g); });
+  [-0.62, 0.62].forEach(x => { const seat = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.9), leather); seat.position.set(x * 1.2, 0.25, 0.45); comet.add(seat); });
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.14, 0.32), new THREE.MeshStandardMaterial({color: 0x2a1c18, roughness: 0.5})); dash.position.set(0, 0.24, -0.62); comet.add(dash);
+  const dashTrim = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.015, 0.02), gold); dashTrim.position.set(0, 0.315, -0.46); comet.add(dashTrim);
+  COMET.gauges = [-0.3, 0, 0.3].map((x, i) => { const gmat = new THREE.MeshBasicMaterial({color: [0x7fe7ff, 0xffd27a, 0x7fe7ff][i]}); const g = new THREE.Mesh(new THREE.CircleGeometry(0.06, 32), gmat); g.position.set(x, 0.27, -0.455); comet.add(g); return g; });
+  const wheelS = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.022, 12, 40), leather); wheelS.position.set(0, 0.22, -0.4); wheelS.rotation.x = -1.25; comet.add(wheelS);
+  const under = new THREE.PointLight(0xff3a4a, 0.9, 6, 2); under.position.set(0, -0.35, 0); comet.add(under);
+  comet.scale.setScalar(1.45);   // bigger than the speeder: a car you feel you own
+}
+let cometHum = null;
+function cometHumUpdate(on, k, fly){
+  if (!ac || ac.state !== 'running') return;
+  if (!cometHum && on){
+    const mk = (f, g0) => { const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f; const g = ac.createGain(); g.gain.value = g0; o.connect(g); return {o, g}; };
+    const v = [mk(55, 1), mk(82.5, 0.7), mk(110, 0.5), mk(165, 0.18)];
+    const bus = ac.createGain(); bus.gain.value = 0; v.forEach(x => { x.g.connect(bus); x.o.start(); }); bus.connect(master);
+    const air = ac.createBufferSource(); air.buffer = noiseBuf; air.loop = true; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300; const ag = ac.createGain(); ag.gain.value = 0; air.connect(lp); lp.connect(ag); ag.connect(master); air.start();
+    cometHum = {v, bus, ag, lp};
+  }
+  if (!cometHum) return;
+  const t = ac.currentTime, root = 55 * (1 + 0.9 * k) * (fly ? 1.5 : 1);
+  [1, 1.5, 2, 3].forEach((m, i) => cometHum.v[i].o.frequency.setTargetAtTime(root * m, t, 0.25));
+  cometHum.bus.gain.setTargetAtTime(on ? 0.03 + 0.035 * k : 0, t, 0.3);
+  cometHum.ag.gain.setTargetAtTime(on ? 0.02 + 0.05 * k : 0, t, 0.3); cometHum.lp.frequency.setTargetAtTime(300 + 900 * k, t, 0.3);
 }
 function cometFly(on){
   const R = S.ride; R.fly = on;
@@ -3280,7 +3447,8 @@ function toggleRide(quiet){
   if (R.on){
     R.heading = S.yaw; R.speed = 0; R.vel.set(0, 0, 0); R.alt = player.position.y;
     speeder.visible = R.kind !== 'comet'; comet.visible = R.kind === 'comet'; sfx.mount();
-    if (R.kind === 'comet') announce('You slide into the Red Comet, a glossy red sports car. The right trigger is the gas and the left trigger brakes. Look with the right stick to steer. Press A to lift off and fly it like a spaceship, and A again to land. Shooting works like the speeder: hold the left bumper to aim, the right bumper to draw. Press X to climb out.');
+    if (R.kind === 'comet'){ [392, 494, 587, 784].forEach((f, i) => blip({freq: f, dur: 0.7, gain: 0.06, when: i * 0.1})); blip({freq: 55, endFreq: 110, dur: 1.2, gain: 0.12, when: 0.3}); }
+    if (R.kind === 'comet') announce('You slide into the cream leather seat of the Red Comet, and the engine purrs awake. It is a big, glossy red sports car with chrome trim, a gold badge on the hood, glowing headlights, a rear wing and a lit dashboard. The right trigger is the gas and the left trigger brakes. Look with the right stick to steer. Press A to lift off and fly it like a spaceship, and A again to land. Shooting works like the speeder: hold the left bumper to aim, the right bumper to draw. Press X to climb out.');
     else announce('You hop on the speeder and lift off. The right trigger is the throttle, and holding the left trigger brakes to a stop. Look with the right stick to steer, and the left stick drifts sideways. To shoot, hold the left bumper to aim: the speeder keeps its course. Then hold the right bumper to draw. That locks the spot under your reticle. Your speed makes the arrow drift, so push the left stick the way you want the shot to bend, until the beacon buzzes. Let go of the right bumper to fire. Hold past the red for the super menu. Press X to hop off.');
   } else {
     const was = comet.visible ? 'Red Comet' : 'speeder';
@@ -3704,7 +3872,7 @@ function frame(dt, time){
       if (!aiming) R.alt += Math.sin(S.pitch) * R.speed * dt;
       R.alt = clamp(Math.max(R.alt, floorF), 0, 420);
     } else if (R.kind === 'comet'){
-      const want = Math.max(H(player.position.x, player.position.z), 0) - 0.2;   // you sit low, in the cockpit
+      const want = Math.max(H(player.position.x, player.position.z), 0) - 0.1;   // you sit low, in the cockpit
       R.alt = lerp(R.alt, want, smooth(want > R.alt ? 12 : 4, dt));
     } else {
       const want = rideGround(player.position.x, player.position.z) + Math.sin(time * 1.7) * 0.08;
@@ -3764,7 +3932,8 @@ function frame(dt, time){
     lockRing.position.copy(R.lockPoint); lockRing.lookAt(camera.position);
     lockRing.scale.setScalar(Math.max(1, v.length() / 25)); lockRing.material.opacity = 0.9;
   } else lockRing.material.opacity = 0;
-  humUpdate(R.on, clamp(R.speed / 42, 0, 1));
+  humUpdate(R.on && R.kind !== 'comet', clamp(R.speed / 42, 0, 1));
+  cometHumUpdate(R.on && R.kind === 'comet', clamp(R.speed / 95, 0, 1), !!R.fly);
   S.facing = S.yaw;
   player.rotation.set(0, S.facing, 0);
   upper.rotation.x = S.pitch;
