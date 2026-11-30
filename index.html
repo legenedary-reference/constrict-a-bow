@@ -128,7 +128,7 @@ form{display:flex;flex-direction:column;gap:14px}
 
 <main class="wrap">
   <header>
-    <p class="eyebrow">Ruins Valley and the islands, version 47</p>
+    <p class="eyebrow">Ruins Valley and the islands, version 48</p>
     <h1>Constrict a Bow</h1>
     <p class="lede">A quiet valley of ancient ruins, stone medallions that sit still, swing, roll and sway, and one bow, seen through your own eyes. Everything here serves one thing: a draw and release that feels great in your hands.</p>
   </header>
@@ -188,7 +188,7 @@ form{display:flex;flex-direction:column;gap:14px}
       <ul>
         <li>The treehouse: ahead and to your right, a giant tree holds a two-deck treehouse, Swiss Family Robinson style. Stairs climb from the beach side to the lower deck, and more stairs along its east side reach the upper deck, where a thatched hut sits.</li>
         <li>The waterfall: ahead and to your left, a mountain rises. Follow the rushing sound to a waterfall pouring down a steep wall into a clear pool. Climb the mountain slope to the top of the falls, and on to the peak.</li>
-        <li>The glass tower: the most expensive thing in the store, at 1,000,000 gold. Until you buy it, its site ahead and to your left, between the beach and the mountain, is a bare concrete pad with a red sign. Buy it, from the pause menu or from Pip, and over ten seconds a glass skyscraper rises 90 meters out of the ground, styled after a great city tower: a square base, then eight tall triangular glass faces that turn the square a quarter turn as they rise, topped by a white spire. Walk into the lobby through the wide doorway on the side facing the beach where you land. Step onto the glowing glass elevator in the middle and it carries you to the rooftop deck with a gentle rising hum, and back down the same way. If it is at the other end, walk up to it and it comes to you. The roof is the highest place on the island, so it is the safest spot when the tsunami comes.</li>
+        <li>The glass tower: the most expensive thing in the store, at 1,000,000 gold. Until you buy it, its site ahead and to your left, between the beach and the mountain, is a bare concrete pad with a red sign. Buy it, from the pause menu or from Pip, and over ten seconds a glass skyscraper rises 90 meters out of the ground, sleek and minimal: a square glass base, then a smooth glass tower that twists a sixth of a turn and narrows gently as it rises, crowned with a glowing blue ring and a short beacon mast. Walk into the lobby through the wide doorway on the side facing the beach where you land. Step onto the glowing glass elevator in the middle and it carries you to the rooftop deck with a gentle rising hum, and back down the same way. If it is at the other end, walk up to it and it comes to you. The roof is the highest place on the island, so it is the safest spot when the tsunami comes.</li>
         <li>The castaway hut: a bamboo hut with a thatched roof sits on the beach just to your left as you arrive.</li>
         <li>Targets: four buoys bob in the lagoon behind you, 4 coins each; medallions stand by the hut, among the palms, on both treehouse decks, by the pool, at the top of the falls, on the peak, which pays 8, and, once you own it, on the roof of the glass tower, which pays 10.</li>
         <li>Sail back to the valley from the pause menu any time. Your gold and power-ups come with you.</li>
@@ -1330,28 +1330,26 @@ const towerMark = {solids: solids.length, cyls: cyls.length, obs: obstacles.leng
       g.fillStyle = 'rgba(40,80,110,0.35)'; for (let i = 0; i < 128; i += 16){ g.fillRect(i, 0, 2, 128); g.fillRect(0, i, 128, 2); }
       const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })()});
   const steel = new THREE.MeshStandardMaterial({color: 0xc3ccd3, metalness: 0.6, roughness: 0.3});
-  // the eight faces: four rising triangles on the base edges, four falling ones from the top corners
-  const B = [[-a, -a], [a, -a], [a, a], [-a, a]], Tc = [[0, -a], [a, 0], [0, a], [-a, 0]];
-  const pos = [], uv = [];
-  // each big face is cut into many small glass panels, so a blast can shatter just the ones near it
-  const NS = 14, centers = [];
-  const emit = (a1, a2, a3) => { for (const q of [a1, a2, a3]){ pos.push(T.x + q[0], q[1], T.z + q[2]); uv.push((q[0] + q[2]) / 3, q[1] / 3); } centers.push([T.x + (a1[0] + a2[0] + a3[0]) / 3, (a1[1] + a2[1] + a3[1]) / 3, T.z + (a1[2] + a2[2] + a3[2]) / 3]); };
-  const tri = (p1, p2, p3) => {
-    const P = (i, j) => [0, 1, 2].map(k => p1[k] + (p2[k] - p1[k]) * i / NS + (p3[k] - p1[k]) * j / NS);
-    for (let i = 0; i < NS; i++) for (let j = 0; j < NS - i; j++){
-      emit(P(i, j), P(i + 1, j), P(i, j + 1));
-      if (i + j < NS - 1) emit(P(i + 1, j), P(i + 1, j + 1), P(i, j + 1));
+  // A sleek glass tower that twists a sixth of a turn and tapers gently as it rises, cut into many glass panels
+  // so a blast can shatter just the ones near it
+  const pos = [], uv = [], centers = [];
+  const ROWS = 26, COLS = 4, TW = Math.PI / 3, A1 = 6.2;
+  const corner = (row, k) => { const t = row / ROWS, h = a + (A1 - a) * t, th = TW * t, cx = [-1, 1, 1, -1][k] * h, cz = [-1, -1, 1, 1][k] * h; return [cx * Math.cos(th) - cz * Math.sin(th), yP + (yR - yP) * t, cx * Math.sin(th) + cz * Math.cos(th)]; };
+  const lerp3 = (p, q, u) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, p[2] + (q[2] - p[2]) * u];
+  const emit = (a1, a2, a3, u0, v0) => { for (const q of [a1, a2, a3]){ pos.push(T.x + q[0], q[1], T.z + q[2]); uv.push(u0, q[1] / 3); } centers.push([T.x + (a1[0] + a2[0] + a3[0]) / 3, (a1[1] + a2[1] + a3[1]) / 3, T.z + (a1[2] + a2[2] + a3[2]) / 3]); };
+  for (let r = 0; r < ROWS; r++) for (let k = 0; k < 4; k++){
+    const b0 = corner(r, k), b1 = corner(r, (k + 1) % 4), t0 = corner(r + 1, k), t1 = corner(r + 1, (k + 1) % 4);
+    for (let c = 0; c < COLS; c++){
+      const p00 = lerp3(b0, b1, c / COLS), p10 = lerp3(b0, b1, (c + 1) / COLS), p01 = lerp3(t0, t1, c / COLS), p11 = lerp3(t0, t1, (c + 1) / COLS);
+      emit(p00, p01, p10, c / COLS); emit(p10, p01, p11, (c + 0.5) / COLS);
     }
-  };
-  for (let i = 0; i < 4; i++){
-    const b1 = B[i], b2 = B[(i + 1) % 4], t1 = Tc[i], t2 = Tc[(i + 1) % 4];
-    tri([b1[0], yP, b1[1]], [t1[0], yR, t1[1]], [b2[0], yP, b2[1]]);
-    tri([t1[0], yR, t1[1]], [t2[0], yR, t2[1]], [b2[0], yP, b2[1]]);
   }
+  // the flat roof is closed with glass too
+  { const top = [0, 1, 2, 3].map(k => corner(ROWS, k)); emit(top[0], top[2], top[1], 0); emit(top[0], top[3], top[2], 0); }
   const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); tg.computeVertexNormals();
   const tower = new THREE.Mesh(tg, glass); tower.castShadow = true; scene.add(tower);
   window.__glass = {mesh: tower, orig: Float32Array.from(pos), n: centers.length, centers, broken: new Uint8Array(centers.length), gone: new Uint8Array(centers.length), regrowAt: 0, mainCyl: null};
-  cyls.push({x: T.x, z: T.z, r: a * 0.85, y0: yP, y1: yR - 0.5}); window.__glass.mainCyl = cyls[cyls.length - 1];
+  cyls.push({x: T.x, z: T.z, r: 6.0, y0: yP, y1: yR - 0.5}); window.__glass.mainCyl = cyls[cyls.length - 1];
   // the base: glass and steel walls around a lobby, with a wide doorway facing the beach where you land
   const podMat = new THREE.MeshStandardMaterial({color: 0xb7c3cc, metalness: 0.5, roughness: 0.22});
   addSolid(T.x - a, T.x + a, y0 - 0.6, y0 + 0.2, T.z - a, T.z + a, podMat);
@@ -1369,10 +1367,12 @@ const towerMark = {solids: solids.length, cyls: cyls.length, obs: obstacles.leng
   addSolid(ex + eh, T.x + dh, yR - 0.4, yR, T.z - dh, T.z + dh, deck);
   addSolid(ex - eh, ex + eh, yR - 0.4, yR, T.z - dh, ez - eh, deck);
   addSolid(ex - eh, ex + eh, yR - 0.4, yR, ez + eh, T.z + dh, deck);
-  addMesh(new THREE.CylinderGeometry(0.25, 0.6, 32, 16), new THREE.MeshStandardMaterial({color: 0xf6f8fa, roughness: 0.4}), T.x, yR + 16, T.z - 2.6);
+  addMesh(new THREE.CylinderGeometry(0.12, 0.3, 8, 16), new THREE.MeshStandardMaterial({color: 0xf6f8fa, roughness: 0.4}), T.x, yR + 4, T.z - 2.6);
+  { const crown = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.18, 12, 96), new THREE.MeshStandardMaterial({color: 0xbfeaff, emissive: 0x5fc8ff, emissiveIntensity: 1.2, metalness: 0.4, roughness: 0.2})); crown.rotation.x = Math.PI / 2; crown.position.set(T.x, yR + 2.2, T.z); scene.add(crown);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 16), new THREE.MeshStandardMaterial({color: 0xff6a5a, emissive: 0xff3a2a, emissiveIntensity: 2})); beacon.position.set(T.x, yR + 8.2, T.z - 2.6); scene.add(beacon); }
   addMesh(new THREE.CylinderGeometry(1.4, 1.6, 2, 16), steel, T.x, yR + 1, T.z - 2.6);
-  cyls.push({x: T.x, z: T.z - 2.6, r: 1.6, y0: yR, y1: yR + 32});
-  obstacles.push({x: T.x, z: T.z - 2.6, r: 1.6, y0: yR - 0.5, y1: yR + 32});
+  cyls.push({x: T.x, z: T.z - 2.6, r: 1.6, y0: yR, y1: yR + 8});
+  obstacles.push({x: T.x, z: T.z - 2.6, r: 1.6, y0: yR - 0.5, y1: yR + 8});
   // the glass elevator
   const padMat = new THREE.MeshStandardMaterial({color: 0x7fd6e8, metalness: 0.3, roughness: 0.15, emissive: 0x2a8aa0, emissiveIntensity: 0.5});
   const lobby = y0 + 0.2;
@@ -1451,7 +1451,7 @@ function updateElevator(dt){
     if (E.y === goal){
       if (E.hum){ E.hum.g.gain.setTargetAtTime(0, ac.currentTime, 0.1); const h = E.hum; setTimeout(() => { try { h.o.stop(); h.o2.stop(); } catch(e) {} }, 600); E.hum = null; }
       blip({freq: 659, dur: 0.5, gain: 0.06});
-      if (on) announce(E.target === 'top' ? 'Rooftop, 90 meters up. Step off onto the roof deck. The whole island is below you, the spire rises just ahead, and a medallion stands on the deck.' : 'Lobby. The doorway out to the beach is straight ahead, to the west.');
+      if (on) announce(E.target === 'top' ? 'Rooftop, 90 meters up. Step off onto the roof deck. The whole island is below you, the glowing crown ring circles the edge, the beacon mast rises just ahead, and a medallion stands on the deck.' : 'Lobby. The doorway out to the beach is straight ahead, to the west.');
       E.target = null;
     }
   }
