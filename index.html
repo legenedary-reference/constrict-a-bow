@@ -128,7 +128,7 @@ form{display:flex;flex-direction:column;gap:14px}
 
 <main class="wrap">
   <header>
-    <p class="eyebrow">Ruins Valley and the islands, version 45</p>
+    <p class="eyebrow">Ruins Valley and the islands, version 46</p>
     <h1>Constrict a Bow</h1>
     <p class="lede">A quiet valley of ancient ruins, stone medallions that sit still, swing, roll and sway, and one bow, seen through your own eyes. Everything here serves one thing: a draw and release that feels great in your hands.</p>
   </header>
@@ -268,7 +268,7 @@ form{display:flex;flex-direction:column;gap:14px}
         <li>Steel, pull straight back: the reliable all-rounder.</li>
         <li>Ice, pull back and right: freezes what it hits for 3 seconds, which stops a moving target dead.</li>
         <li>Wind, pull right: pushes what it hits with a gust, and sets a moving target swinging, rolling or swaying harder for a while.</li>
-        <li>Seed, pull forward and right: grows a small round platform where it lands.</li>
+        <li>Seed: grows a solid round stepping stone right where the arrow sticks, even partway up a wall or a column, and you can stand on it. Shoot a line of them, each a little higher, and jump up them to climb; a plain jump clears about a meter, and Spring Boots more than two. Your screen reader says how high each one grew. The 12 newest stay.</li>
         <li>Mollium, pull forward: a heavy made-up metal. It drops more over distance and hits for double points.</li>
         <li>Light, pull forward and left: glows in flight and lights up where it lands.</li>
         <li>Rope, pull left: trails a rope back to where you shot from.</li>
@@ -2090,7 +2090,7 @@ const ARROWS = [
   {name:'Steel',   where:'straight back',     note:'the reliable all-rounder',                      speed:1.00, grav:1.0, mult:1, color:0xb9bec5, tone:523},
   {name:'Ice',     where:'back and right',    note:'freezes what it hits for a few seconds',        speed:0.92, grav:1.0, mult:1, color:0xbfe8ff, tone:784, glass:true},
   {name:'Wind',    where:'right',             note:'pushes what it hits with a gust',               speed:1.05, grav:0.8, mult:1, color:0xf2f5f7, tone:659},
-  {name:'Seed',    where:'forward and right', note:'grows a small round platform where it lands',   speed:0.95, grav:1.0, mult:1, color:0x7fc45a, tone:440},
+  {name:'Seed',    where:'forward and right', note:'grows a solid stepping stone right where it sticks, even on a wall, so you can climb',   speed:0.95, grav:1.0, mult:1, color:0x7fc45a, tone:440},
   {name:'Mollium', where:'forward',           note:'a heavy made-up metal that hits for double points', speed:0.85, grav:1.3, mult:2, color:0x6e7fa0, tone:330},
   {name:'Light',   where:'forward and left',  note:'glows in flight and lights up where it lands',  speed:1.00, grav:1.0, mult:1, color:0xfff1b8, tone:988, glow:true},
   {name:'Rope',    where:'left',              note:'trails a rope back to you',                     speed:0.95, grav:1.0, mult:1, color:0xc8a576, tone:392},
@@ -2506,7 +2506,7 @@ function arrowEffect(a, t, at){
   if (A.name === 'Glass'){ sfx.glass(panFor(at)); a.mesh.visible = false; return ' The glass shattered.'; }
   if (A.name === 'Ice'){ sfx.ice(panFor(at)); if (t){ t.frozen = 3; return ' It froze for 3 seconds.'; } return ''; }
   if (A.name === 'Wind'){ sfx.gust(panFor(at)); if (t){ t.kick = 1; t.wobble = 2; return ' A gust pushed it.'; } return ''; }
-  if (A.name === 'Seed'){ growPlatform(at); sfx.pop(panFor(at)); return ' A platform grew below.'; }
+  if (A.name === 'Seed'){ growPlatform(at); sfx.pop(panFor(at)); return ' A stepping stone grew where it struck, ' + Math.max(0, at.y - groundY(at.x, at.z)).toFixed(1) + ' meters up.'; }
   if (A.name === 'Light'){ return ' It glows where it landed.'; }
   if (A.name === 'Rope'){ return ' The rope stays strung for a few seconds.'; }
   if (A.name === 'Mollium' || A.name === 'Iron'){ sfx.thud(panFor(at)); return ''; }
@@ -2529,13 +2529,17 @@ function arrowEffect(a, t, at){
 }
 const platformMat = new THREE.MeshStandardMaterial({color:0x7fc45a, roughness:0.6});
 const platforms = [];
-const PLATFORM_GEO = new THREE.CylinderGeometry(0.9, 0.9, 0.18, 48);
+const PLATFORM_GEO = new THREE.CylinderGeometry(1.0, 1.0, 0.2, 48);
+// Seed: a solid round stepping stone grows right where the arrow sticks, even partway up a wall or a column,
+// so you can shoot a line of them and climb. The 12 newest stay; the oldest fades away.
 function growPlatform(at){
-  const gy = H(at.x, at.z);
+  const top = Math.max(at.y, groundY(at.x, at.z) + 0.2);
   const m = new THREE.Mesh(PLATFORM_GEO, platformMat);
-  m.position.set(at.x, gy + 0.09, at.z); m.scale.setScalar(0.01); m.castShadow = true; m.receiveShadow = true;
-  scene.add(m); platforms.push({m, grow: 0});
-  if (platforms.length > 8){ const old = platforms.shift(); scene.remove(old.m); }
+  m.position.set(at.x, top - 0.1, at.z); m.scale.setScalar(0.01); m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+  const b = addSolid(at.x - 0.9, at.x + 0.9, top - 0.2, top, at.z - 0.9, at.z + 0.9);
+  platforms.push({m, grow: 0, b});
+  if (platforms.length > 12){ const old = platforms.shift(); scene.remove(old.m); const k = solids.indexOf(old.b); if (k >= 0) solids.splice(k, 1); }
 }
 function finishGraze(a, t, off){
   a.alive = false;
