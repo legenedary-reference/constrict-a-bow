@@ -128,7 +128,7 @@ form{display:flex;flex-direction:column;gap:14px}
 
 <main class="wrap">
   <header>
-    <p class="eyebrow">Ruins Valley and the islands, version 43</p>
+    <p class="eyebrow">Ruins Valley and the islands, version 44</p>
     <h1>Constrict a Bow</h1>
     <p class="lede">A quiet valley of ancient ruins, stone medallions that sit still, swing, roll and sway, and one bow, seen through your own eyes. Everything here serves one thing: a draw and release that feels great in your hands.</p>
   </header>
@@ -261,6 +261,7 @@ form{display:flex;flex-direction:column;gap:14px}
         <li>B lowers the bow without firing. Y tells you where the nearest target is. A starts the range.</li>
       </ul>
       <h3>Arrows</h3>
+      <p>The arrow wheel: on foot, hold the right bumper and all 16 arrows spread round a wheel. Push the right stick toward one: Steel is straight up, the eight element arrows run clockwise down the right side, Blast is straight down, and the metal arrows run on up the left side. Your screen reader names each arrow and what it does as you pass it, and letting go of the bumper takes it. This works with the purple menu on, so you can pair any arrow with any super shot, like Blast with Fan. A quick tap of the right bumper still switches quivers.</p>
       <p>You carry two quivers of eight arrows. Each direction you pull the left stick draws a different arrow from the quiver you have out. You hear a short tone and the arrow's name the first time you pull a new direction. Press the right bumper to switch quivers. On a keyboard, press 1 to 8 to pick an arrow and E to switch quivers.</p>
       <h4>The element quiver</h4>
       <ol>
@@ -2674,7 +2675,7 @@ function menuItems(){
       saveGame(); renderStats(); renderMenu();
       sfx.ease(); announce('Fresh start. Your gold is 0 and the store is full again.');
     }},
-    {label:'Controls', small:'Hear a short reminder of the controls.', act: () => announce('Left trigger aims and opens the purple super menu. Left stick picks the super shot, the right stick always aims, right trigger draws and fires. A jumps. Click the left stick to sprint. Hold the left bumper for the vehicle wheel: the right stick picks the speeder or the Red Comet, let go to climb in. X hops on and off. View puts on the boxing gloves. Y names the nearest target. Start pauses. Pip the merchant\'s stall is a short walk to your left from where you start: walk up and press A to shop.')}
+    {label:'Controls', small:'Hear a short reminder of the controls.', act: () => announce('Left trigger aims and opens the purple super menu. Left stick picks the super shot, the right stick always aims, right trigger draws and fires. A jumps. Click the left stick to sprint. Hold the left bumper for the vehicle wheel: the right stick picks the speeder or the Red Comet, let go to climb in. Hold the right bumper for the arrow wheel: the right stick picks any of the 16 arrows, let go to take it. X hops on and off. View puts on the boxing gloves. Y names the nearest target. Start pauses. Pip the merchant\'s stall is a short walk to your left from where you start: walk up and press A to shop.')}
   ];
 }
 function renderMenu(){
@@ -3328,7 +3329,7 @@ $('hud').appendChild(wheelEl);
 function markWheel(){ wheelEl.querySelectorAll('span').forEach(el => { const on = Number(el.dataset.i) === S.wheel.sel; el.style.color = on ? '#fff' : 'rgba(255,235,210,.75)'; el.style.textShadow = on ? '0 0 10px #ff8a3a' : 'none'; }); }
 function vehicleWheel(pad, aimingPad){
   const W = S.wheel || (S.wheel = {open: false, sel: -1});
-  const want = pad.lbHeld && !aimingPad && !S.drawing && !S.ride.on && !S.box.on;
+  const want = pad.lbHeld && !pad.rbHeld && !aimingPad && !S.drawing && !S.ride.on && !S.box.on;
   if (want && !W.open){
     W.open = true; W.sel = -1; wheelEl.style.display = 'block'; markWheel(); sfx.zoom(0);
     announce('Vehicle wheel. Right stick up for the speeder, right for the Red Comet, down to stay on foot. Let go of the left bumper to choose.');
@@ -3349,6 +3350,40 @@ function vehicleWheel(pad, aimingPad){
     if (W.sel >= 0) equipVehicle(WHEEL[W.sel].key);
   }
   return W.open;
+}
+/* ---------- The arrow wheel ---------- */
+// Hold the right bumper on foot and all 16 arrows spread round a wheel. Push the right stick toward one:
+// Steel is straight up, the element arrows run down the right side, Blast is straight down, and the metal arrows
+// run back up the left side. Your screen reader names each one as you pass it. Let go of the bumper to take it.
+// A quick tap of the right bumper still switches quivers. Works with the purple menu on or off.
+const awEl = document.createElement('div'); awEl.setAttribute('aria-hidden', 'true');
+awEl.style.cssText = 'position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;border:2px solid rgba(140,220,255,.75);background:rgba(6,18,30,.5);box-shadow:0 0 30px rgba(60,170,255,.4);display:none;pointer-events:none;font-family:var(--display);z-index:4';
+awEl.innerHTML = '<div style="position:absolute;left:0;right:0;top:140px;text-align:center;font-size:.8rem;letter-spacing:.2em;color:#d8f1ff;font-weight:700;text-transform:uppercase">Arrows</div>' +
+  ARROWS.map((A, i) => { const ang = i * Math.PI / 8, x = 150 + Math.sin(ang) * 118, y = 150 - Math.cos(ang) * 118; return '<span data-i="' + i + '" style="position:absolute;left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;width:80px;margin:-9px 0 0 -40px;text-align:center;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:rgba(220,240,255,.7)">' + A.name + '</span>'; }).join('');
+$('hud').appendChild(awEl);
+function markArrowWheel(){ const A = S.awheel; awEl.querySelectorAll('span').forEach(el => { const i = Number(el.dataset.i), on = i === A.sel, cur = i === S.arrowType; el.style.color = on ? '#fff' : cur ? '#9fe0ff' : 'rgba(220,240,255,.7)'; el.style.textShadow = on ? '0 0 10px #4fc3ff' : 'none'; }); }
+function arrowWheel(pad){
+  const A = S.awheel || (S.awheel = {open: false, pending: false, sel: -1, t0: 0});
+  const want = pad.rbHeld && !pad.lbHeld && !S.drawing && !S.ride.on && !S.box.on;
+  const now = performance.now(), m = Math.hypot(pad.rx, pad.ry);
+  if (want && !A.open && !A.pending){ A.pending = true; A.t0 = now; }
+  if (want && A.pending && !A.open && (now - A.t0 > 220 || m > 0.6)){
+    A.open = true; A.sel = -1; awEl.style.display = 'block'; markArrowWheel(); sfx.zoom(1);
+    announce('Arrow wheel. Steel is straight up, the element arrows run down the right side, Blast is straight down, and the metal arrows come back up the left. Let go of the right bumper to take one. You have ' + ARROWS[S.arrowType].name + '.');
+  }
+  if (A.open && want && m > 0.6){
+    const ang = Math.atan2(pad.rx, -pad.ry);
+    const idx = ((Math.round(ang / (Math.PI / 8)) % 16) + 16) % 16;
+    if (idx !== A.sel){ A.sel = idx; markArrowWheel(); sfx.pick(ARROWS[idx].tone); announce(ARROWS[idx].name + ': ' + ARROWS[idx].note + '.'); }
+  }
+  if (!want && (A.open || A.pending)){
+    if (A.open){
+      awEl.style.display = 'none';
+      if (A.sel >= 0){ S.quiver = A.sel >= 8 ? 1 : 0; pickArrow(A.sel, true); announce(ARROWS[A.sel].name + ' arrow ready.'); }
+    } else if (!pad.lbHeld && !S.ride.on && !S.box.on && !S.drawing) switchQuiver();
+    A.open = false; A.pending = false;
+  }
+  return A.open;
 }
 function equipVehicle(key){
   const R = S.ride;
@@ -3529,6 +3564,8 @@ function frame(dt, time){
       const dz = v => Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85;
       if (pad.view && !S.ride.on) toggleGloves();
       if (pad.x && !S.box.on) toggleRide();
+      // Hold the right bumper on foot for the arrow wheel; a quick tap still switches quivers
+      var arrowWheelOn = arrowWheel(pad);
       if (S.box.on){
         const ctl = boxInput(pad, time);
         if (ctl.move){ mx += pad.lx; my += -pad.ly; }
@@ -3565,7 +3602,7 @@ function frame(dt, time){
         // The right stick always aims.
         if (Math.hypot(pad.lx, pad.ly) < 0.3) S.rsArmed = true;
         if (S.rsArmed && Math.hypot(pad.lx, pad.ly) > 0.8) pickSuper(((Math.round(Math.atan2(pad.lx, pad.ly) / (Math.PI / 4)) % 8) + 8) % 8);
-        lookX += pad.rx * 1.3; lookY += -dz(pad.ry) * 0.9;
+        if (!arrowWheelOn){ lookX += pad.rx * 1.3; lookY += -dz(pad.ry) * 0.9; }
         if (pad.a) comboLock();
         padDraw = clamp((pad.rt - 0.05) / 0.9, 0, 1);
         if (!S.drawing && padDraw > 0.12) S.drawSrc = 'trigger';
@@ -3595,12 +3632,11 @@ function frame(dt, time){
       if (Math.hypot(pad.lx, pad.ly) < 0.2) S.sprintLatch = false;
       if (S.sprintLatch) sprintHeld = true;
       if (pad.a){ if (S.nearShop){ openMenu('shop'); return; } S.jumpReq = true; }
-      if (!wheelOn){ lookX += pad.rx * (aimingPad ? 1.3 : 2.6); lookY += -dz(pad.ry) * (aimingPad ? 0.9 : 1.6); }
+      if (!wheelOn && !arrowWheelOn){ lookX += pad.rx * (aimingPad ? 1.3 : 2.6); lookY += -dz(pad.ry) * (aimingPad ? 0.9 : 1.6); }
       padDraw = Math.max(stickIsDraw ? leftDraw : 0, trig);
       if (!S.drawing && padDraw > 0.12) S.drawSrc = (stickIsDraw && leftDraw >= trig) ? 'stick' : 'trigger';
       if (pad.where) describeNearest();
       if (pad.lower) lowerBow();
-      if (pad.rb) switchQuiver();
       }
     }
   }
