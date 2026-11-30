@@ -128,7 +128,7 @@ form{display:flex;flex-direction:column;gap:14px}
 
 <main class="wrap">
   <header>
-    <p class="eyebrow">Ruins Valley and the islands, version 42</p>
+    <p class="eyebrow">Ruins Valley and the islands, version 43</p>
     <h1>Constrict a Bow</h1>
     <p class="lede">A quiet valley of ancient ruins, stone medallions that sit still, swing, roll and sway, and one bow, seen through your own eyes. Everything here serves one thing: a draw and release that feels great in your hands.</p>
   </header>
@@ -275,7 +275,7 @@ form{display:flex;flex-direction:column;gap:14px}
       </ol>
       <h4>The metal quiver</h4>
       <ol>
-        <li>Iron, pull straight back: sturdy and heavy, with a solid thunk.</li>
+        <li>Blast, pull straight back: an explosive tip. It blows up wherever it lands with a fireball, a boom and a shockwave you feel. The blast pays for every medallion within 6 meters, and on the pavilion every blast tears out the stone around it: columns, stairs and stands break off and fall wherever you hit. Knock out a third of the columns and the roof and every story above it come crashing down. About 45 seconds after your last blast, it all flies back into place.</li>
         <li>Titanium, pull back and right: light and strong, so it flies fast and flat.</li>
         <li>Ribnium, pull right: a made-up metal that splits into three arrows fanning out.</li>
         <li>Aurium, pull forward and right: a made-up gold metal. Any hit pays 1 gold coin, the gold centre pays 2, and a critical pays 3.</li>
@@ -930,6 +930,7 @@ reed('the tall reed', 13, -13, 5.2, 1.3);
 const archPlat = addMesh(new THREE.CylinderGeometry(3.2, 3.2, 0.4, 64), stoneMat, 21, archTop + 4.7, -30);
 const brokenPlat = addMesh(new THREE.CylinderGeometry(1.9, 1.9, 0.35, 64), stoneMat, -22.5, 8.2, -48);
 makeMedallion('the medallion on top of the arch', scene, V(21 - 1.6, archTop + 5.6, -30 + 1.9), SPAWN).moveDesc = 'It stands on the platform on top of the arch.';
+const pavMark = {solids: solids.length, cyls: cyls.length, obs: obstacles.length, kids: scene.children.length};
 /* ---------- The pavilion ---------- */
 // A huge Roman hall with Greek touches: a stepped stone base, a colonnade of tall columns all the way round,
 // and one great flat roof you can walk on. Open on every side. Inside: a gallery up a staircase on the west side,
@@ -1160,6 +1161,22 @@ stand('the stand on the roof, far corner', 20, -110, PAV.roof, 1.4, 3, 'It stand
   const t2 = makeMedallion('the rolling wheel in the pavilion', g, V(0, 0, 0.22), null);
   t2.mover = true; t2.coins = 3; t2.moveDesc = 'It rolls back and forth just inside the front of the pavilion. A hit pays 3 gold coins, a critical pays 6.';
   movers.push({kind:'roll', t: t2, g, z: -81.5, span: 9, phase: 1.3, baseY: F});
+}
+// Everything the pavilion is made of, gathered into one group, so Blast arrows can bring it all down
+const PAVX = {solids: solids.slice(pavMark.solids), cyls: cyls.slice(pavMark.cyls), obs: obstacles.slice(pavMark.obs), group: new THREE.Group(), colsDown: 0, state: 'up', t: 0, rubble: [], dust: [], debris: []};
+{
+  const kids = scene.children.slice(pavMark.kids); scene.add(PAVX.group);
+  kids.forEach(k => PAVX.group.attach(k));
+  PAVX.solids.forEach(b => { b.keep = [b.y0, b.y1]; }); PAVX.cyls.forEach(c => { c.keep = [c.y0, c.y1]; });
+}
+function pavRestorePieces(){
+  for (const d of PAVX.debris){ const h = d.m.userData.home; PAVX.group.add(d.m); d.m.position.copy(h.p); d.m.quaternion.copy(h.q); d.m.scale.copy(h.s); }
+  PAVX.debris = [];
+}
+function pavColliders(on){
+  PAVX.solids.forEach(b => { b.y0 = on ? b.keep[0] : -9999; b.y1 = on ? b.keep[1] : -9998; });
+  PAVX.cyls.forEach(c => { c.y0 = on ? c.keep[0] : -9999; c.y1 = on ? c.keep[1] : -9998; });
+  PAVX.obs.forEach(o => { o.off = !on; });
 }
 /* ---------- The tropical island ---------- */
 // Sandy beaches and palms, a lagoon with bobbing buoys, a mountain you can climb, a waterfall pouring into a pool,
@@ -2078,7 +2095,7 @@ const ARROWS = [
   {name:'Rope',    where:'left',              note:'trails a rope back to you',                     speed:0.95, grav:1.0, mult:1, color:0xc8a576, tone:392},
   {name:'Glass',   where:'back and left',     note:'fast and flat, and shatters with a chime',      speed:1.15, grav:0.7, mult:1, color:0xdff6f6, tone:1175, glass:true},
   // The metal quiver: press the right bumper (or E) to switch. Same eight directions, eight more arrows.
-  {name:'Iron',     where:'straight back',     note:'sturdy and heavy, with a solid thunk',          speed:0.92, grav:1.1, mult:1, color:0x8a8d92, tone:494},
+  {name:'Blast',    where:'straight back',     note:'an explosive tip that blows up on impact; the blast pays for every medallion within 6 meters, and tears pieces out of the pavilion', speed:0.95, grav:1.0, mult:1, color:0xff6a2a, tone:392},
   {name:'Titanium', where:'back and right',    note:'light and strong: fast and flat',              speed:1.12, grav:0.85, mult:1, color:0xd2d6dc, tone:740},
   {name:'Ribnium',  where:'right',             note:'a made-up metal that splits into three arrows', speed:1.00, grav:1.0, mult:1, color:0x9fb8d8, tone:622},
   {name:'Aurium',   where:'forward and right', note:'a made-up gold metal that pays gold coins when it hits', speed:1.00, grav:1.0, mult:1, color:0xe8c05a, tone:880},
@@ -2484,6 +2501,7 @@ function finishHit(a, t, r){
 // What each arrow does when it lands. Returns a short line for the screen reader, or an empty string.
 function arrowEffect(a, t, at){
   const A = ARROWS[a.info.type];
+  if (A.name === 'Blast') return explode(at, t);
   if (A.name === 'Glass'){ sfx.glass(panFor(at)); a.mesh.visible = false; return ' The glass shattered.'; }
   if (A.name === 'Ice'){ sfx.ice(panFor(at)); if (t){ t.frozen = 3; return ' It froze for 3 seconds.'; } return ''; }
   if (A.name === 'Wind'){ sfx.gust(panFor(at)); if (t){ t.kick = 1; t.wobble = 2; return ' A gust pushed it.'; } return ''; }
@@ -2766,6 +2784,139 @@ function thunderFrom(t, crit){
   }
   if (n){ S.coins += coins; blip({freq: 90, endFreq: 40, dur: 0.4, gain: 0.25}); hiss({dur: 0.5, gain: 0.16, freq: 3500, q: 0.5}); }
   return n ? ' Thunder struck ' + n + ' more medallion' + (n > 1 ? 's' : '') + ' for ' + coins + ' gold.' : '';
+}
+/* ---------- Blast arrows and the falling pavilion ---------- */
+const blasts = [];
+const blastGeo = new THREE.SphereGeometry(1, 32, 20);
+const smokeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+function explode(at, hitT){
+  const fire = new THREE.Mesh(blastGeo, new THREE.MeshBasicMaterial({color: 0xffb347, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false}));
+  const core = new THREE.Mesh(blastGeo, new THREE.MeshBasicMaterial({color: 0xfff1c4, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false}));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.1, 64), new THREE.MeshBasicMaterial({color: 0xffd9a0, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false}));
+  ring.rotation.x = -Math.PI / 2;
+  [fire, core, ring].forEach(m => { m.position.copy(at); scene.add(m); });
+  const smoke = [];
+  for (let i = 0; i < 7; i++){ const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: smokeTex, color: 0x5a524c, transparent: true, opacity: 0, depthWrite: false})); sp.position.copy(at).add(V((Math.random() - 0.5) * 2, Math.random() * 1.5, (Math.random() - 0.5) * 2)); scene.add(sp); smoke.push({sp, v: 1 + Math.random() * 2}); }
+  blasts.push({fire, core, ring, smoke, life: 0});
+  boom(at, false); hiss({dur: 0.4, gain: 0.12, freq: 4000, q: 0.5, pan: panFor(at)});
+  const d = at.distanceTo(player.position);
+  S.shake = Math.max(S.shake, clamp(2.2 - d / 18, 0.3, 2.2));
+  // the blast pays for every medallion close by, and knocks them about
+  let n = 0, coins = 0;
+  for (const o of targets){
+    if (o === hitT) continue;
+    const od = o.center.distanceTo(at);
+    if (od > 6) continue;
+    n++; o.wobble = 2; o.kick = 1;
+    const c = (o.coins || 1) * (has('magnet') ? 2 : 1); coins += c; S.stats.score += 4;
+  }
+  if (n){ S.coins += coins; sfx.coin(panFor(at), Math.min(6, n)); }
+  let msg = ' Boom!' + (n ? ' The blast caught ' + n + ' more medallion' + (n > 1 ? 's' : '') + ' for ' + coins + ' gold.' : '');
+  // blasts tear real pieces out of the pavilion: whatever is close to the explosion breaks off and falls
+  if ((PAVX.state === 'up' || PAVX.state === 'damaged') && at.x > PAV.x0 - 6 && at.x < PAV.x1 + 6 && at.z > PAV.z0 - 6 && at.z < PAV.z1 + 6 && at.y < PAV.roof + 26) msg += pavDamage(at);
+  return msg;
+}
+const COLS_TOTAL = PAVX.cyls.filter(c => c.r === 0.62 && c.y0 === PAV.floor).length;
+const _bx = new THREE.Box3(), _bc = new THREE.Vector3(), _bs = new THREE.Vector3();
+function pavDamage(at){
+  const R = 5.5; let pieces = 0, cols = 0;
+  for (const ch of PAVX.group.children.slice()){
+    _bx.setFromObject(ch); if (_bx.isEmpty()) continue;
+    _bx.getCenter(_bc); _bx.getSize(_bs);
+    if (Math.max(_bs.x, _bs.y, _bs.z) > 14) continue;          // floors, roofs and big decks only come down in a full collapse
+    if (_bc.distanceTo(at) > R + Math.max(_bs.x, _bs.y, _bs.z) * 0.3) continue;
+    ch.userData.home = {p: ch.position.clone(), q: ch.quaternion.clone(), s: ch.scale.clone()};
+    scene.attach(ch); pieces++;
+    const away = _bc.clone().sub(at); away.y = Math.max(0, away.y); away.normalize();
+    PAVX.debris.push({m: ch, vx: away.x * (4 + Math.random() * 5), vy: 3 + Math.random() * 5, vz: away.z * (4 + Math.random() * 5), rx: (Math.random() - 0.5) * 4, rz: (Math.random() - 0.5) * 4, low: _bc.y - _bx.min.y, rest: false});
+  }
+  for (const b of PAVX.solids){
+    if (b.y1 < -9000) continue;
+    const cx = (b.x0 + b.x1) / 2, cy = (b.keep[0] + b.keep[1]) / 2, cz = (b.z0 + b.z1) / 2, big = Math.max(b.x1 - b.x0, b.keep[1] - b.keep[0], b.z1 - b.z0);
+    if (big > 14) continue;
+    if (Math.hypot(cx - at.x, cy - at.y, cz - at.z) < R + big * 0.3){ b.y0 = -9999; b.y1 = -9998; }
+  }
+  for (const c of PAVX.cyls){
+    if (c.y1 < -9000) continue;
+    if (Math.hypot(c.x - at.x, c.z - at.z) < R && at.y > c.keep[0] - R && at.y < c.keep[1] + R){ c.y0 = -9999; c.y1 = -9998; if (c.r === 0.62 && c.keep[0] === PAV.floor) cols++; }
+  }
+  for (const o of PAVX.obs){ if (!o.off && Math.hypot(o.x - at.x, o.z - at.z) < R && (o.y1 === undefined || (at.y > o.y0 - R && at.y < o.y1 + R))) o.off = true; }
+  PAVX.colsDown += cols; PAVX.state = 'damaged'; PAVX.t = 0;
+  if (!pieces && !cols) return ' The pavilion shakes.';
+  blip({freq: 70, endFreq: 40, dur: 0.8, gain: 0.2, pan: panFor(at)}); hiss({dur: 1.2, gain: 0.12, freq: 600, q: 0.5, pan: panFor(at)});
+  const need = Math.ceil(COLS_TOTAL / 3);
+  if (PAVX.colsDown >= need){ pavCollapse(); return ' Stone blasts out of the pavilion, and with ' + PAVX.colsDown + ' columns gone, it can\'t hold. The whole pavilion is coming down!'; }
+  return ' Stone blasts out of the pavilion: ' + pieces + ' piece' + (pieces === 1 ? '' : 's') + ' blown away' + (cols ? ', ' + cols + ' column' + (cols > 1 ? 's' : '') + ' down. ' + (need - PAVX.colsDown) + ' more columns and the roof falls' : '') + '.';
+}
+function pavCollapse(){
+  PAVX.state = 'falling'; PAVX.t = 0; pavColliders(false);
+  S.coins += 200; saveGame(); renderStats();
+  const at = V(0, 6, -96);
+  boom(at, true); setTimeout(() => boom(V(-12, 3, -90), true), 350); setTimeout(() => boom(V(12, 3, -104), false), 700);
+  S.shake = Math.max(S.shake, 3);
+  // stone blocks tumble out as it falls, and stay as rubble
+  const stone = new THREE.MeshStandardMaterial({color: 0xe6dfd0, roughness: 0.8});
+  for (let i = 0; i < 46; i++){
+    const sz = 0.6 + Math.random() * 1.6;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sz, sz * 0.7, sz), stone); m.castShadow = true;
+    m.position.set(PAV.x0 + Math.random() * (PAV.x1 - PAV.x0), 2 + Math.random() * 26, PAV.z0 + Math.random() * (PAV.z1 - PAV.z0));
+    scene.add(m); PAVX.rubble.push({m, vy: Math.random() * 3, vx: (Math.random() - 0.5) * 6, vz: (Math.random() - 0.5) * 6, rx: Math.random() * 3, rz: Math.random() * 3, sz});
+  }
+  for (let i = 0; i < 26; i++){
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: smokeTex, color: 0xcfc6b6, transparent: true, opacity: 0, depthWrite: false}));
+    sp.position.set(PAV.x0 + Math.random() * (PAV.x1 - PAV.x0), 1 + Math.random() * 8, PAV.z0 + Math.random() * (PAV.z1 - PAV.z0)); scene.add(sp);
+    PAVX.dust.push({sp, v: 1 + Math.random() * 3, s: 6 + Math.random() * 8});
+  }
+  setTimeout(() => announce('The pavilion collapses! The last columns buckle, and the roof and every story above it come crashing down in a roar of stone and a huge cloud of dust. 200 gold for the demolition. It rebuilds itself about 45 seconds after the last blast.'), 900);
+}
+function updateBlasts(dt){
+  for (let i = blasts.length - 1; i >= 0; i--){
+    const b = blasts[i]; b.life += dt; const k = b.life / 0.6;
+    b.fire.scale.setScalar(0.4 + 3.6 * Math.min(1, k)); b.fire.material.opacity = Math.max(0, 1 - k);
+    b.core.scale.setScalar(0.3 + 1.8 * Math.min(1, k * 1.5)); b.core.material.opacity = Math.max(0, 1 - k * 1.6);
+    b.ring.scale.setScalar(1 + 9 * Math.min(1, k)); b.ring.material.opacity = Math.max(0, 0.8 * (1 - k));
+    b.smoke.forEach(q => { q.sp.position.y += q.v * dt; q.sp.scale.setScalar(1.5 + b.life * 3); q.sp.material.opacity = Math.min(0.7, b.life * 3) * Math.max(0, 1 - b.life / 2.5); });
+    if (b.life > 2.5){ [b.fire, b.core, b.ring].forEach(m => { scene.remove(m); m.material.dispose(); }); b.ring.geometry.dispose(); b.smoke.forEach(q => { scene.remove(q.sp); q.sp.material.dispose(); }); blasts.splice(i, 1); }
+  }
+  // the pavilion: pancakes down, lies in rubble, then rises back out of the ground
+  const G = PAVX.group;
+  if (PAVX.state === 'falling'){
+    PAVX.t += dt; const u = Math.min(1, PAVX.t / 2.6), e = u * u;
+    G.scale.y = Math.max(0.03, 1 - e); G.rotation.z = Math.sin(PAVX.t * 9) * 0.01 * (1 - u); S.shake = Math.max(S.shake, 1.2 * (1 - u) + 0.2);
+    if (u >= 1){ PAVX.state = 'down'; PAVX.t = 0; G.visible = false; G.position.y = -300; G.scale.y = 1; G.rotation.z = 0; }
+  } else if (PAVX.state === 'damaged'){
+    PAVX.t += dt;
+    if (PAVX.t > 45){ pavRestorePieces(); pavColliders(true); PAVX.state = 'up'; PAVX.colsDown = 0; hiss({dur: 1.2, gain: 0.08, freq: 2500, q: 0.5}); blip({freq: 659, dur: 0.5, gain: 0.06}); announce('The broken stones fly back into place, and the pavilion knits itself back together.'); }
+  } else if (PAVX.state === 'down'){
+    PAVX.t += dt;
+    if (PAVX.t > 45){
+      PAVX.state = 'rising'; PAVX.t = 0; G.visible = true; G.position.y = -16; pavRestorePieces();
+      PAVX.rubble.forEach(r => { scene.remove(r.m); r.m.geometry.dispose(); }); PAVX.rubble = [];
+      if (ac){ [131, 165, 196, 262].forEach((f, i) => blip({freq: f, endFreq: f * 2, dur: 5.5, gain: 0.035, when: i * 0.15})); }
+      announce('Stone by stone, the pavilion rises back out of the ground.');
+    }
+  } else if (PAVX.state === 'rising'){
+    PAVX.t += dt; const u = Math.min(1, PAVX.t / 6), e = 1 - Math.pow(1 - u, 3);
+    G.position.y = -16 * (1 - e);
+    if (u >= 1){ PAVX.state = 'up'; PAVX.colsDown = 0; G.position.y = 0; pavColliders(true); blip({freq: 659, dur: 0.5, gain: 0.06}); announce('The pavilion stands again, good as new.'); }
+  }
+  for (const d of PAVX.debris){
+    if (d.rest) continue;
+    const m = d.m; d.vy -= 18 * dt;
+    m.position.x += d.vx * dt; m.position.y += d.vy * dt; m.position.z += d.vz * dt;
+    m.rotation.x += d.rx * dt; m.rotation.z += d.rz * dt;
+    const gy = Math.max(H(m.position.x, m.position.z), 0) + Math.min(d.low, 0.8);
+    if (m.position.y <= gy){ m.position.y = gy; d.vx *= 0.3; d.vz *= 0.3; d.rx *= 0.3; d.rz *= 0.3; if (Math.abs(d.vy) < 4){ d.rest = true; } d.vy = -d.vy * 0.25; }
+  }
+  for (const r of PAVX.rubble){
+    const gy = H(r.m.position.x, r.m.position.z) + r.sz * 0.35;
+    if (r.m.position.y > gy){ r.vy -= 18 * dt; r.m.position.x += r.vx * dt; r.m.position.z += r.vz * dt; r.m.position.y = Math.max(gy, r.m.position.y + r.vy * dt); r.m.rotation.x += r.rx * dt; r.m.rotation.z += r.rz * dt; if (r.m.position.y === gy && r.vy < -6){ r.vy = 0; } }
+  }
+  for (let i = PAVX.dust.length - 1; i >= 0; i--){
+    const q = PAVX.dust[i]; q.life = (q.life || 0) + dt;
+    q.sp.position.y += q.v * dt * 0.6; q.sp.scale.setScalar(q.s + q.life * 4); q.sp.material.opacity = Math.min(0.75, q.life * 1.5) * Math.max(0, 1 - q.life / 9);
+    if (q.life > 9){ scene.remove(q.sp); q.sp.material.dispose(); PAVX.dust.splice(i, 1); }
+  }
 }
 function updateBolts(dt){
   for (let i = bolts.length - 1; i >= 0; i--){
@@ -3753,12 +3904,13 @@ function frame(dt, time){
 
   updateArrows(wdt);
   updateBolts(dt);
+  updateBlasts(dt);
   updateOrbs(dt);
   updateDollars(dt);
   updateIsland(time, dt);
   updateVolcano(time, wdt);
   updateShop(time, dt);
-  if (window.__poolWater){ window.__poolWater.material.emissiveIntensity = 0.5 + 0.12 * Math.sin(time * 1.7); window.__poolWater.position.y = PAV.roof + 0.33 + 0.012 * Math.sin(time * 2.3); }
+  if (window.__poolWater && PAVX.state === 'up'){ window.__poolWater.material.emissiveIntensity = 0.5 + 0.12 * Math.sin(time * 1.7); window.__poolWater.position.y = PAV.roof + 0.33 + 0.012 * Math.sin(time * 2.3); }
   updateGoldRing(wdt);
   if (arrowLight.intensity > 0 && performance.now() - (S.lightArrowAt || 0) > 9000) arrowLight.intensity = Math.max(0, arrowLight.intensity - dt * 0.7);
 
@@ -3865,7 +4017,7 @@ $('startbtn').addEventListener('click', startRange);
 ['keydown', 'pointerdown'].forEach(ev => document.addEventListener(ev, () => { if (S.started) ensureAudio(); }));
 
 // test hook for automated checks
-window.__cab = { S, release, cfg, targets, player, camera, SUPERS, arrows, toggleRide, travel, VOLC, erupt, comet };
+window.__cab = { S, release, cfg, targets, player, camera, SUPERS, arrows, toggleRide, travel, VOLC, erupt, comet, PAVX, explode };
 })();
 </script>
 </body></html>
