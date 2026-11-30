@@ -128,7 +128,7 @@ form{display:flex;flex-direction:column;gap:14px}
 
 <main class="wrap">
   <header>
-    <p class="eyebrow">Ruins Valley and the islands, version 41</p>
+    <p class="eyebrow">Ruins Valley and the islands, version 42</p>
     <h1>Constrict a Bow</h1>
     <p class="lede">A quiet valley of ancient ruins, stone medallions that sit still, swing, roll and sway, and one bow, seen through your own eyes. Everything here serves one thing: a draw and release that feels great in your hands.</p>
   </header>
@@ -2682,6 +2682,7 @@ function sayMenuItem(){
 }
 function openMenu(mode){
   if (S.drawing) endDraw();
+  S.kbDraw = 0; S.rideBtn = false; S.needReset = true; S.superAim = false; if (S.superOpen) closeSuper();
   menuMode = mode || 'pause';
   S.paused = true; menuIdx = 0; $('menu-h').textContent = menuMode === 'shop' ? 'Pip\'s stall' : 'Paused'; renderMenu(); menuEl.classList.add('on'); sfx.pickUp();
   const b = menuList.querySelector('button'); if (b) b.focus();
@@ -3116,7 +3117,7 @@ const lockRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 64), new THREE
 scene.add(lockRing);
 function toggleRide(quiet){
   const R = S.ride;
-  R.on = !R.on; ensureAudio(); R.fly = false;
+  R.on = !R.on; ensureAudio(); R.fly = false; S.rideBtn = false; S.kbDraw = 0;
   if (!R.kind) R.kind = 'speeder';
   if (S.drawing) endDraw();
   R.lock = null; R.lockPoint = null;
@@ -3453,7 +3454,7 @@ function frame(dt, time){
     }
   }
   // Space and the mouse can't be pulled part way, so holding them brings the string back over the draw time
-  if (S.ride.on && !(lastPad && lastPad.buttons[4] && lastPad.buttons[4].pressed)) S.rideBtn = false;
+  if (!S.ride.on || !(lastPad && lastPad.buttons[4] && lastPad.buttons[4].pressed)) S.rideBtn = false;
   if ((kbDrawHeld || S.rideBtn) && S.started && (S.cooldown <= 0 || S.kbDraw > 0)) S.kbDraw = Math.min(1, S.kbDraw + dt / cfg.drawTime); else S.kbDraw = 0;
   const drawIn = Math.max(padDraw, S.kbDraw);
   if (S.ride.on && S.kbDraw > 0 && !S.ride.lockPoint) lockSpot();
@@ -3587,6 +3588,8 @@ function frame(dt, time){
     S.hist = []; S.kbUsed = S.kbDraw > 0; S.rumbleT = 0;
     ensureAudio(); toneStart();
   }
+  // Failsafe: if a draw is somehow left running with nothing holding it, lower the bow, so you can never get stuck aiming
+  if (S.drawing && drawIn < 0.12){ S.idleDraw = (S.idleDraw || 0) + dt; if (S.idleDraw > 0.5){ endDraw(); S.idleDraw = 0; } } else S.idleDraw = 0;
   if (S.drawing){
     p = drawIn;
     if (S.kbDraw > 0) S.kbUsed = true;
